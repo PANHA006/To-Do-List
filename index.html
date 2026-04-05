@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mobile To-Do List</title>
+    <!-- PWA Settings -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#f8fafc">
+    <link rel="apple-touch-icon" href="logo/logo.png">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Hide scrollbar for a native app feel */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-200 text-slate-900 flex items-center justify-center min-h-screen sm:p-4">
+
+    <!-- Mobile Device Container (Simulates a phone on desktop, full screen on mobile) -->
+    <div class="w-full h-[100dvh] sm:max-w-[400px] sm:h-[850px] bg-slate-50 sm:rounded-[2.5rem] sm:shadow-2xl relative overflow-hidden flex flex-col sm:border-[8px] border-slate-800">
+        
+        <!-- App Header -->
+        <div class="bg-white px-6 pt-12 pb-4 shadow-sm z-10 rounded-b-3xl">
+            <div class="flex justify-between items-center mb-2">
+                <h1 class="text-2xl font-bold text-slate-800 tracking-tight">My Tasks</h1>
+                <div class="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
+                    <i data-lucide="user" class="w-5 h-5"></i>
+                </div>
+            </div>
+            <p class="text-sm text-slate-500 font-medium"><span id="pending-count">0</span> pending • <span id="completed-count">0</span> done</p>
+            
+            <!-- Filters -->
+            <div class="flex gap-2 mt-5 overflow-x-auto no-scrollbar pb-1" id="filter-container">
+                <button onclick="setFilter('all')" class="filter-btn active whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold bg-blue-500 text-white transition-all">All Tasks</button>
+                <button onclick="setFilter('pending')" class="filter-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-600 transition-all">Pending</button>
+                <button onclick="setFilter('completed')" class="filter-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-600 transition-all">Completed</button>
+            </div>
+        </div>
+
+        <!-- Main Content: Task List -->
+        <div id="task-list" class="flex-1 overflow-y-auto px-5 py-6 pb-28 space-y-3 no-scrollbar">
+            <!-- Tasks dynamically injected here -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="absolute inset-0 flex-col items-center justify-center pointer-events-none hidden pt-32">
+            <div class="bg-slate-100 w-20 h-20 rounded-full flex items-center justify-center mb-4">
+                <i data-lucide="clipboard-list" class="w-10 h-10 text-slate-400"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-slate-800">All caught up!</h3>
+            <p class="text-slate-500 text-sm mt-1">Tap + to add a new task.</p>
+        </div>
+
+        <!-- Floating Action Button (FAB) -->
+        <button onclick="openFormModal()" class="absolute bottom-8 right-6 w-14 h-14 bg-indigo-600 text-white rounded-full shadow-lg shadow-indigo-600/40 flex items-center justify-center hover:bg-indigo-700 active:scale-95 transition-all z-10">
+            <i data-lucide="plus" class="w-6 h-6 stroke-[2.5]"></i>
+        </button>
+
+        <!-- Add/Edit Task Bottom Sheet Modal -->
+        <div id="form-backdrop" class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm z-20 hidden opacity-0 transition-opacity duration-300" onclick="closeFormModal()"></div>
+        
+        <div id="form-sheet" class="absolute inset-x-0 bottom-0 bg-white rounded-t-[2rem] shadow-2xl z-30 transform translate-y-full transition-transform duration-300 ease-out max-h-[90dvh] flex flex-col">
+            <div class="p-6 overflow-y-auto no-scrollbar">
+                <!-- Drag Handle Indicator -->
+                <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+                
+                <h2 id="form-title" class="text-xl font-bold text-slate-800 mb-5">New Task</h2>
+                
+                <form id="task-form" class="space-y-4 pb-4">
+                    <input type="hidden" id="task-id">
+                    
+                    <div>
+                        <input type="text" id="task-title" required placeholder="What needs to be done?" 
+                            class="w-full px-0 py-2 bg-transparent border-b-2 border-slate-200 focus:border-indigo-600 text-lg text-slate-800 placeholder-slate-400 focus:outline-none transition-colors font-medium">
+                    </div>
+
+                    <div>
+                        <textarea id="task-desc" rows="2" placeholder="Add details (optional)" 
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all resize-none text-sm mt-2"></textarea>
+                    </div>
+
+                    <div class="flex gap-3">
+                        <div class="flex-1">
+                            <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">Due Date</label>
+                            <input type="date" id="task-date" 
+                                class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all text-sm text-slate-700">
+                        </div>
+                        <div class="flex-1">
+                            <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wider">Priority</label>
+                            <select id="task-priority" 
+                                class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all appearance-none text-sm text-slate-700 font-medium">
+                                <option value="Low">Low</option>
+                                <option value="Medium" selected>Medium</option>
+                                <option value="High">High</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 flex gap-3">
+                        <button type="submit" id="submit-btn" 
+                            class="flex-1 bg-blue-500 text-white font-semibold py-3.5 rounded-xl transition-transform active:scale-95 shadow-md">
+                            Save Task
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Custom Delete Alert Modal -->
+        <div id="custom-modal" class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center z-50 p-6 opacity-0 transition-opacity duration-200">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-[320px] shadow-2xl transform scale-95 transition-transform duration-200" id="modal-content">
+                <div class="flex flex-col items-center text-center mb-6">
+                    <div class="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center mb-4">
+                        <i data-lucide="trash-2" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800">Delete Task?</h3>
+                    <p class="text-slate-500 text-sm mt-2 leading-relaxed">This action cannot be undone. Are you sure you want to remove this task?</p>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <button id="confirm-delete-btn" class="w-full py-3 rounded-xl font-semibold bg-red-600 text-white active:scale-95 transition-transform">Yes, Delete</button>
+                    <button onclick="closeDeleteModal()" class="w-full py-3 rounded-xl font-semibold text-slate-600 bg-slate-100 active:scale-95 transition-transform">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- State Management ---
+        let tasks = [];
+        let currentFilter = 'all';
+        let deleteIdPending = null;
+
+        // --- DOM Elements ---
+        const taskForm = document.getElementById('task-form');
+        const taskListEl = document.getElementById('task-list');
+        const emptyStateEl = document.getElementById('empty-state');
+        const pendingCountEl = document.getElementById('pending-count');
+        const completedCountEl = document.getElementById('completed-count');
+        const formTitle = document.getElementById('form-title');
+        
+        // Modal Elements
+        const formBackdrop = document.getElementById('form-backdrop');
+        const formSheet = document.getElementById('form-sheet');
+        const deleteModal = document.getElementById('custom-modal');
+
+        // --- Utility to determine priority colors ---
+        const getPriorityDot = (priority) => {
+            switch(priority) {
+                case 'High': return 'bg-red-500';
+                case 'Medium': return 'bg-amber-500';
+                case 'Low': return 'bg-emerald-500';
+                default: return 'bg-slate-300';
+            }
+        };
+
+        // --- Bottom Sheet Controls ---
+        function openFormModal() {
+            formBackdrop.classList.remove('hidden');
+            // Trigger reflow for animation
+            void formBackdrop.offsetWidth;
+            formBackdrop.classList.remove('opacity-0');
+            formSheet.classList.remove('translate-y-full');
+        }
+
+        function closeFormModal() {
+            formSheet.classList.add('translate-y-full');
+            formBackdrop.classList.add('opacity-0');
+            setTimeout(() => {
+                formBackdrop.classList.add('hidden');
+                resetForm();
+            }, 300);
+        }
+
+        // --- Core Functions ---
+        function renderTasks() {
+            taskListEl.innerHTML = '';
+            
+            const filteredTasks = tasks.filter(task => {
+                if (currentFilter === 'pending') return !task.completed;
+                if (currentFilter === 'completed') return task.completed;
+                return true;
+            });
+
+            if (filteredTasks.length === 0) {
+                emptyStateEl.classList.remove('hidden');
+                emptyStateEl.classList.add('flex');
+            } else {
+                emptyStateEl.classList.add('hidden');
+                emptyStateEl.classList.remove('flex');
+                
+                filteredTasks.forEach(task => {
+                    const priorityDot = getPriorityDot(task.priority);
+                    const isOverdue = task.date && new Date(task.date) < new Date(new Date().setHours(0,0,0,0)) && !task.completed;
+                    
+                    const taskCard = document.createElement('div');
+                    taskCard.className = `p-4 bg-white rounded-2xl shadow-sm border ${task.completed ? 'border-slate-100/50 opacity-60' : 'border-slate-100'} transition-all`;
+                    
+                    taskCard.innerHTML = `
+                        <div class="flex items-start gap-3">
+                            <!-- Large Checkbox for Touch -->
+                            <div class="pt-0.5">
+                                <label class="relative flex items-center cursor-pointer">
+                                    <input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleStatus(${task.id})" class="peer sr-only">
+                                    <div class="w-6 h-6 border-2 border-slate-300 rounded-full peer-checked:bg-green-500 peer-checked:border-green-500 transition-colors flex items-center justify-center">
+                                        <i data-lucide="check" class="w-4 h-4 text-white ${task.completed ? 'opacity-100' : 'opacity-0'} stroke-[3]"></i>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <!-- Content -->
+                            <div class="flex-1 min-w-0" onclick="editTask(${task.id})">
+                                <h3 class="text-[15px] font-semibold ${task.completed ? 'text-slate-500 line-through' : 'text-slate-800'} mb-1 flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full ${priorityDot}"></span>
+                                    <span class="truncate">${escapeHTML(task.title)}</span>
+                                </h3>
+                                ${task.desc ? `<p class="text-[13px] text-slate-500 line-clamp-1 mb-2 ${task.completed ? 'line-through' : ''}">${escapeHTML(task.desc)}</p>` : ''}
+                                
+                                ${task.date ? `
+                                    <div class="flex items-center gap-1 text-[11px] font-semibold ${isOverdue ? 'text-red-500 bg-red-50' : 'text-slate-500 bg-slate-50'} inline-flex px-2 py-1 rounded-md">
+                                        <i data-lucide="calendar" class="w-3 h-3"></i>
+                                        ${formatDate(task.date)}
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <!-- Actions Menu -->
+                            <div class="flex flex-col gap-1">
+                                <button onclick="openDeleteModal(${task.id})" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-red-500 bg-slate-50 rounded-full active:scale-90 transition-all">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    taskListEl.appendChild(taskCard);
+                });
+            }
+
+            updateStats();
+            lucide.createIcons();
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            const idInput = document.getElementById('task-id').value;
+            const title = document.getElementById('task-title').value.trim();
+            const desc = document.getElementById('task-desc').value.trim();
+            const date = document.getElementById('task-date').value;
+            const priority = document.getElementById('task-priority').value;
+
+            if (!title) return;
+
+            if (idInput) {
+                // Update
+                const index = tasks.findIndex(t => t.id === parseInt(idInput));
+                if (index > -1) {
+                    tasks[index] = { ...tasks[index], title, desc, date, priority };
+                }
+            } else {
+                // Add
+                const newTask = { id: Date.now(), title, desc, date, priority, completed: false };
+                tasks.unshift(newTask);
+            }
+
+            closeFormModal();
+            renderTasks();
+        }
+
+        function toggleStatus(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                task.completed = !task.completed;
+                renderTasks();
+            }
+        }
+
+        function editTask(id) {
+            const task = tasks.find(t => t.id === id);
+            if (!task) return;
+
+            document.getElementById('task-id').value = task.id;
+            document.getElementById('task-title').value = task.title;
+            document.getElementById('task-desc').value = task.desc;
+            document.getElementById('task-date').value = task.date;
+            document.getElementById('task-priority').value = task.priority;
+
+            formTitle.textContent = "Edit Task";
+            openFormModal();
+        }
+
+        function resetForm() {
+            taskForm.reset();
+            document.getElementById('task-id').value = '';
+            document.getElementById('task-priority').value = 'Medium';
+            formTitle.textContent = "New Task";
+        }
+
+        function setFilter(filterType) {
+            currentFilter = filterType;
+            
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-500', 'text-white', 'active');
+                btn.classList.add('bg-slate-100', 'text-slate-600');
+            });
+            
+            const activeBtn = Array.from(document.querySelectorAll('.filter-btn')).find(btn => btn.innerText.toLowerCase().includes(filterType === 'all' ? 'all' : filterType));
+            if(activeBtn) {
+                activeBtn.classList.remove('bg-slate-100', 'text-slate-600');
+                activeBtn.classList.add('bg-blue-500', 'text-white', 'active');
+            }
+
+            renderTasks();
+        }
+
+        function updateStats() {
+            pendingCountEl.textContent = tasks.filter(t => !t.completed).length;
+            completedCountEl.textContent = tasks.filter(t => t.completed).length;
+        }
+
+        // --- Delete Modal Logic ---
+        function openDeleteModal(id) {
+            deleteIdPending = id;
+            deleteModal.classList.remove('hidden');
+            deleteModal.classList.add('flex');
+            void deleteModal.offsetWidth; // reflow
+            deleteModal.classList.remove('opacity-0');
+            setTimeout(() => {
+                document.getElementById('modal-content').classList.remove('scale-95');
+                document.getElementById('modal-content').classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeDeleteModal() {
+            deleteIdPending = null;
+            document.getElementById('modal-content').classList.remove('scale-100');
+            document.getElementById('modal-content').classList.add('scale-95');
+            deleteModal.classList.add('opacity-0');
+            setTimeout(() => {
+                deleteModal.classList.add('hidden');
+                deleteModal.classList.remove('flex');
+            }, 200);
+        }
+
+        document.getElementById('confirm-delete-btn').addEventListener('click', () => {
+            if (deleteIdPending !== null) {
+                tasks = tasks.filter(t => t.id !== deleteIdPending);
+                renderTasks();
+            }
+            closeDeleteModal();
+        });
+
+        // --- Helpers ---
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag));
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            const d = new Date(date.getTime() + date.getTimezoneOffset() * 60000);
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const year = d.getFullYear();
+            return `${day}/${month}/${year}`;
+        }
+
+        // --- Event Listeners ---
+        taskForm.addEventListener('submit', handleFormSubmit);
+
+        // --- Init ---
+        renderTasks();
+
+        // --- Service Worker Registration ---
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                    })
+                    .catch(error => {
+                        console.log('ServiceWorker registration failed: ', error);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>
